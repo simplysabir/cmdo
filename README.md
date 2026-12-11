@@ -1,4 +1,4 @@
-![cmdo: copy the command and its output](https://raw.githubusercontent.com/simplysabir/cmdo/master/assets/banner.png)
+![cmdo: copy the command and its output](assets/banner.png)
 
 # cmdo
 
