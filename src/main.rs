@@ -1,7 +1,9 @@
 mod cli;
 mod clipboard;
 mod command_line;
+mod recording;
 mod session;
+mod setup;
 mod terminal;
 mod terminal_text;
 mod transcript;
@@ -31,6 +33,13 @@ fn main() -> ExitCode {
             eprint!("{}", cli::USAGE);
             ExitCode::from(USAGE_ERROR)
         }
+        Invocation::Setup => match setup::run() {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("cmdo: setup failed: {error}");
+                ExitCode::FAILURE
+            }
+        },
         Invocation::Run(command_line) => run_and_copy(&command_line),
     }
 }
@@ -45,7 +54,7 @@ fn run_and_copy(command_line: &CommandLine) -> ExitCode {
         }
     };
 
-    let transcript = transcript::render(command_line, &completed.raw_output, completed.exit_code);
+    let transcript = transcript::render(command_line, &completed.recording, completed.exit_code);
     match clipboard::copy(&transcript) {
         Ok(()) => print_status(&copied_message(transcript.lines().count())),
         Err(error) => print_status(&format!("could not copy to the clipboard: {error}")),

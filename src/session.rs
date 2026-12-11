@@ -13,6 +13,7 @@ use signal_hook::{consts::SIGWINCH, iterator::Signals};
 
 use crate::{
     command_line::CommandLine,
+    recording::Recording,
     terminal::{self, RawMode},
 };
 
@@ -24,8 +25,7 @@ const KILLED_BY_SIGNAL_BASE: i32 = 128;
 
 pub(crate) struct CompletedCommand {
     pub(crate) exit_code: u8,
-    /// Everything the command wrote to the terminal, escape sequences included.
-    pub(crate) raw_output: Vec<u8>,
+    pub(crate) recording: Recording,
 }
 
 /// Runs the command inside a pseudo-terminal (PTY) and shows its output live.
@@ -55,11 +55,11 @@ pub(crate) fn run(command_line: &CommandLine) -> Result<CompletedCommand, Sessio
                 cause: into_io_error(error),
             })?;
 
-    let raw_output = show_and_record_output(&pty)?;
+    let recording = show_and_record_output(&pty)?;
     let exit_code = exit_code_of(child.wait()?);
     Ok(CompletedCommand {
         exit_code,
-        raw_output,
+        recording,
     })
 }
 
@@ -91,21 +91,21 @@ fn forward_window_resizes(pty: Arc<Pty>) -> io::Result<()> {
 /// Returns once the command and everything it started have closed the PTY.
 // Shortcut: a background process left holding the PTY keeps this waiting after
 // the command exits. The fuller version would also stop on the child's exit.
-fn show_and_record_output(mut pty: &Pty) -> io::Result<Vec<u8>> {
+fn show_and_record_output(mut pty: &Pty) -> io::Result<Recording> {
     let mut stdout = io::stdout().lock();
     let mut chunk = vec![0; OUTPUT_CHUNK_SIZE];
-    let mut recorded = Vec::new();
+    let mut recording = Recording::default();
 
     loop {
         match pty.read(&mut chunk) {
-            Ok(0) => return Ok(recorded),
+            Ok(0) => return Ok(recording),
             Ok(length) => {
                 stdout.write_all(&chunk[..length])?;
                 stdout.flush()?;
-                recorded.extend_from_slice(&chunk[..length]);
+                recording.push(&chunk[..length]);
             }
             Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
-            Err(error) if is_closed_pty(&error) => return Ok(recorded),
+            Err(error) if is_closed_pty(&error) => return Ok(recording),
             Err(error) => return Err(error),
         }
     }

@@ -8,6 +8,7 @@ Run a command and copy it with its output to the clipboard.
 Usage:
   cmdo <command> [arguments...]
   cmdo '<shell pipeline>'
+  cmdo setup                 Make shell aliases work after cmdo (run once)
 
 Options:
   --help       Show this message
@@ -18,12 +19,14 @@ Options:
 pub(crate) enum Invocation {
     Help,
     Version,
+    Setup,
     MissingCommand,
     Run(CommandLine),
 }
 
 impl Invocation {
-    /// Options are only recognised as the first word; later ones belong to the command.
+    /// Options and `setup` are only recognised as the first word; later ones
+    /// belong to the command.
     pub(crate) fn parse(words: impl IntoIterator<Item = OsString>) -> Self {
         let mut words = words.into_iter();
         let Some(first) = words.next() else {
@@ -33,6 +36,7 @@ impl Invocation {
         match first.to_str() {
             Some("--help") => Self::Help,
             Some("--version") => Self::Version,
+            Some("setup") => Self::Setup,
             _ => Self::Run(CommandLine::from_words(first, words.collect())),
         }
     }
@@ -55,6 +59,12 @@ mod tests {
     fn leading_option_is_recognised() {
         assert_eq!(parse(&["--help"]), Invocation::Help);
         assert_eq!(parse(&["--version"]), Invocation::Version);
+    }
+
+    #[test]
+    fn setup_is_recognised_only_as_the_first_word() {
+        assert_eq!(parse(&["setup"]), Invocation::Setup);
+        assert!(matches!(parse(&["echo", "setup"]), Invocation::Run(_)));
     }
 
     #[test]

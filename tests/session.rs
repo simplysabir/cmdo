@@ -192,6 +192,56 @@ fn colours_are_shown_but_not_copied() {
 }
 
 #[test]
+fn full_screen_program_is_copied_as_a_note() {
+    let run = run_with_piped_input(&["printf", r"\033[?1049hfull screen\033[?1049lafter\n"], "");
+    let clipboard = run.clipboard.expect("something is copied");
+    assert!(
+        clipboard.ends_with("\n[interactive program]\nafter"),
+        "clipboard was: {clipboard:?}"
+    );
+}
+
+#[test]
+fn huge_output_is_copied_without_its_middle() {
+    let run = run_with_piped_input(
+        &["head -c 3000000 /dev/zero | tr '\\0' y; echo; echo the end"],
+        "",
+    );
+    let clipboard = run.clipboard.expect("something is copied");
+    assert!(
+        clipboard.len() < 2_100_000,
+        "clipboard was {} bytes",
+        clipboard.len()
+    );
+    assert!(clipboard.contains(" bytes omitted ...]"));
+    assert!(clipboard.ends_with("\nthe end"));
+}
+
+#[test]
+fn setup_adds_the_alias_once() {
+    let home = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("home-{}", std::process::id()));
+    fs::create_dir_all(&home).expect("home is created");
+    let startup_file = home.join(".zshrc");
+    fs::write(&startup_file, "export EDITOR=vim").expect("startup file is written");
+
+    for _ in 0..2 {
+        let status = Command::new(CMDO)
+            .arg("setup")
+            .env("HOME", &home)
+            .env_remove("ZDOTDIR")
+            .stdout(Stdio::null())
+            .status()
+            .expect("cmdo starts");
+        assert!(status.success());
+    }
+
+    assert_eq!(
+        fs::read_to_string(&startup_file).expect("startup file is readable"),
+        "export EDITOR=vim\nalias cmdo='cmdo '\n"
+    );
+}
+
+#[test]
 fn copy_failure_is_reported_and_keeps_the_exit_code() {
     let run = run_with_clipboard(&FakeClipboard::broken(), &["exit 3"], "");
     assert!(
