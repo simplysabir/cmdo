@@ -1,18 +1,21 @@
 mod cli;
+mod clipboard;
 mod command_line;
 mod session;
 mod terminal;
+mod terminal_text;
+mod transcript;
 
 use std::{
     env,
-    os::unix::process::ExitStatusExt,
-    process::{ExitCode, ExitStatus},
+    io::{self, IsTerminal},
+    process::ExitCode,
 };
 
 use cli::Invocation;
+use command_line::CommandLine;
 
 const USAGE_ERROR: u8 = 2;
-const KILLED_BY_SIGNAL_BASE: i32 = 128;
 
 fn main() -> ExitCode {
     match Invocation::parse(env::args_os().skip(1)) {
@@ -28,22 +31,39 @@ fn main() -> ExitCode {
             eprint!("{}", cli::USAGE);
             ExitCode::from(USAGE_ERROR)
         }
-        Invocation::Run(command_line) => match session::run(&command_line) {
-            Ok(status) => exit_code_of(status),
-            Err(error) => {
-                eprintln!("cmdo: {error}");
-                ExitCode::from(error.exit_code())
-            }
-        },
+        Invocation::Run(command_line) => run_and_copy(&command_line),
     }
 }
 
-/// Mirrors the shell: a command killed by signal N exits with 128 + N.
-fn exit_code_of(status: ExitStatus) -> ExitCode {
-    let code = status
-        .code()
-        .or_else(|| status.signal().map(|signal| KILLED_BY_SIGNAL_BASE + signal))
-        .and_then(|code| u8::try_from(code).ok())
-        .unwrap_or(u8::MAX);
-    ExitCode::from(code)
+/// The exit code is always the command's, even when copying fails.
+fn run_and_copy(command_line: &CommandLine) -> ExitCode {
+    let completed = match session::run(command_line) {
+        Ok(completed) => completed,
+        Err(error) => {
+            eprintln!("cmdo: {error}");
+            return ExitCode::from(error.exit_code());
+        }
+    };
+
+    let transcript = transcript::render(command_line, &completed.raw_output, completed.exit_code);
+    match clipboard::copy(&transcript) {
+        Ok(()) => print_status(&copied_message(transcript.lines().count())),
+        Err(error) => print_status(&format!("could not copy to the clipboard: {error}")),
+    }
+
+    ExitCode::from(completed.exit_code)
+}
+
+fn copied_message(line_count: usize) -> String {
+    let unit = if line_count == 1 { "line" } else { "lines" };
+    format!("copied {line_count} {unit}")
+}
+
+/// Dimmed on a terminal so it reads as a note, not as command output.
+fn print_status(message: &str) {
+    if io::stderr().is_terminal() {
+        eprintln!("\x1b[2mcmdo: {message}\x1b[0m");
+    } else {
+        eprintln!("cmdo: {message}");
+    }
 }

@@ -9,6 +9,7 @@ license = "MIT"
 pty-process = "0.5"
 rustix = { version = "1", features = ["termios"] }
 signal-hook = "0.4"
+vte = "0.15.0"
 
 [lints.rust]
 unsafe_code = "forbid"
