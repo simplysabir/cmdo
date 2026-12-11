@@ -4,6 +4,11 @@ version = "0.1.0"
 edition = "2024"
 description = "Run a command and copy it with its output to the clipboard"
 license = "MIT"
+repository = "https://github.com/simplysabir/cmdo"
+readme = "README.md"
+keywords = ["clipboard", "terminal", "pbcopy", "cli", "shell"]
+categories = ["command-line-utilities", "development-tools"]
+exclude = ["/assets"]
 
 [dependencies]
 pty-process = "0.5"
@@ -13,3 +18,9 @@ vte = "0.15.0"
 
 [lints.rust]
 unsafe_code = "forbid"
+
+# Panics must keep unwinding: that is what restores the terminal from raw mode.
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true

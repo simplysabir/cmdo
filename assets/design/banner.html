@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>cmdo banner</title>
+<style>
+  :root {
+    --page: #F2F4F8;
+    --paper: #FFFFFF;
+    --ink: #14171F;
+    --muted: #5E6779;
+    --carbon: #2B3FD6;
+    --highlighter: #FFE14D;
+    --unit: calc(100vw / 160);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { width: 100vw; height: 100vh; overflow: hidden; }
+  body {
+    background: var(--page);
+    color: var(--ink);
+    font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+    display: grid;
+    grid-template-columns: 5fr 6fr;
+    align-items: center;
+    gap: calc(var(--unit) * 7);
+    padding: calc(var(--unit) * 9) calc(var(--unit) * 10);
+  }
+  code, .sheet { font-family: "Cascadia Code", Menlo, monospace; font-variant-ligatures: none; }
+
+  .brand { display: flex; align-items: center; gap: calc(var(--unit) * 1.6); }
+  .brand img { width: calc(var(--unit) * 7); height: calc(var(--unit) * 7); }
+  .brand span {
+    font-family: "Cascadia Code", Menlo, monospace;
+    font-weight: 700;
+    font-size: calc(var(--unit) * 4.4);
+    letter-spacing: -0.02em;
+  }
+  h1 {
+    font-family: "American Typewriter", "Courier New", serif;
+    font-weight: 600;
+    font-size: calc(var(--unit) * 6.6);
+    line-height: 1.08;
+    letter-spacing: -0.015em;
+    margin-top: calc(var(--unit) * 4.5);
+  }
+  .summary {
+    font-size: calc(var(--unit) * 2.35);
+    line-height: 1.45;
+    color: var(--muted);
+    font-weight: 500;
+    margin-top: calc(var(--unit) * 3);
+    max-width: 30em;
+  }
+  .summary code { color: var(--ink); font-weight: 600; }
+
+  .sheets { display: grid; gap: calc(var(--unit) * 2.6); }
+  .caption {
+    font-size: calc(var(--unit) * 1.9);
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: calc(var(--unit) * 1);
+  }
+  .sheet {
+    background: var(--paper);
+    border: calc(var(--unit) * 0.28) solid var(--ink);
+    border-radius: calc(var(--unit) * 1.4);
+    padding: calc(var(--unit) * 2.4) calc(var(--unit) * 2.8);
+    font-size: calc(var(--unit) * 2.05);
+    line-height: 1.6;
+    white-space: pre;
+  }
+  .typed .prefix {
+    background: var(--highlighter);
+    box-shadow: 0 0 0 0.22em var(--highlighter);
+    border-radius: 0.1em;
+    font-weight: 700;
+  }
+  .typed .note { color: var(--muted); }
+  .copied { margin-left: calc(var(--unit) * 5); }
+  .copied .sheet {
+    color: var(--carbon);
+    border-color: var(--carbon);
+    box-shadow: calc(var(--unit) * 0.9) calc(var(--unit) * 0.9) 0 var(--carbon);
+  }
+</style>
+</head>
+<body>
+  <section>
+    <div class="brand"><img src="logo.svg" alt=""><span>cmdo</span></div>
+    <h1>Copy the command<br>and its output.</h1>
+    <p class="summary">Put <code>cmdo</code> in front of any command. It runs as usual, and the command plus everything it printed lands on your clipboard.</p>
+  </section>
+  <section class="sheets">
+    <div class="typed">
+      <p class="caption">You run</p>
+      <div class="sheet">$ <span class="prefix">cmdo</span> cargo test
+test reads_config ... FAILED
+test result: FAILED. 2 passed; 1 failed
+<span class="note">cmdo: copied 4 lines</span></div>
+    </div>
+    <div class="copied">
+      <p class="caption">Your clipboard gets</p>
+      <div class="sheet">$ cargo test
+test reads_config ... FAILED
+test result: FAILED. 2 passed; 1 failed
+[exit 101]</div>
+    </div>
+  </section>
+</body>
+</html>
