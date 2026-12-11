@@ -1,0 +1,140 @@
+use std::{
+    fmt,
+    io::{self, IsTerminal, Read, Write},
+    process::{ExitStatus, Stdio},
+    sync::Arc,
+    thread,
+};
+
+use pty_process::blocking::Pty;
+use rustix::io::Errno;
+use signal_hook::{consts::SIGWINCH, iterator::Signals};
+
+use crate::{
+    command_line::CommandLine,
+    terminal::{self, RawMode},
+};
+
+const OUTPUT_CHUNK_SIZE: usize = 64 * 1024;
+const COMMAND_NOT_FOUND: u8 = 127;
+const COMMAND_NOT_EXECUTABLE: u8 = 126;
+const INTERNAL_FAILURE: u8 = 1;
+
+/// Runs the command inside a pseudo-terminal (PTY) and shows its output live.
+///
+/// The command believes it is talking to a real terminal, so colours, prompts
+/// and full-screen programs behave as they do without `cmdo`.
+pub(crate) fn run(command_line: &CommandLine) -> Result<ExitStatus, SessionError> {
+    let (pty, command_side) = pty_process::blocking::open().map_err(into_io_error)?;
+    let pty = Arc::new(pty);
+    let stdin = io::stdin();
+    let mut command = command_line.to_command();
+
+    let _raw_mode = if stdin.is_terminal() {
+        terminal::copy_settings(&stdin, &command_side)?;
+        Some(attach_keyboard(&pty)?)
+    } else {
+        // Piped input goes straight to the command, keeping its end-of-file.
+        command = command.stdin(Stdio::inherit());
+        None
+    };
+
+    let mut child = command
+        .spawn(command_side)
+        .map_err(|error| SessionError::CommandNotStarted(into_io_error(error)))?;
+
+    show_output(&pty)?;
+    Ok(child.wait()?)
+}
+
+fn attach_keyboard(pty: &Arc<Pty>) -> io::Result<RawMode> {
+    forward_window_resizes(Arc::clone(pty))?;
+    forward_keystrokes(Arc::clone(pty));
+    RawMode::enter()
+}
+
+/// The thread is never joined: it stays blocked on the keyboard until the process exits.
+fn forward_keystrokes(pty: Arc<Pty>) {
+    thread::spawn(move || {
+        // An error means the command has exited and closed its side.
+        let _ = io::copy(&mut io::stdin(), &mut &*pty);
+    });
+}
+
+fn forward_window_resizes(pty: Arc<Pty>) -> io::Result<()> {
+    let mut resizes = Signals::new([SIGWINCH])?;
+    thread::spawn(move || {
+        for _ in resizes.forever() {
+            // A failed resize leaves the old size in place, which is harmless.
+            let _ = terminal::copy_window_size(io::stdin(), &*pty);
+        }
+    });
+    Ok(())
+}
+
+/// Returns once the command and everything it started have closed the PTY.
+// Shortcut: a background process left holding the PTY keeps this waiting after
+// the command exits. The fuller version would also stop on the child's exit.
+fn show_output(mut pty: &Pty) -> io::Result<()> {
+    let mut stdout = io::stdout().lock();
+    let mut chunk = vec![0; OUTPUT_CHUNK_SIZE];
+
+    loop {
+        match pty.read(&mut chunk) {
+            Ok(0) => return Ok(()),
+            Ok(length) => {
+                stdout.write_all(&chunk[..length])?;
+                stdout.flush()?;
+            }
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
+            Err(error) if is_closed_pty(&error) => return Ok(()),
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+/// Linux reports a closed PTY as an I/O error; macOS reports end-of-file.
+fn is_closed_pty(error: &io::Error) -> bool {
+    error.raw_os_error() == Some(Errno::IO.raw_os_error())
+}
+
+fn into_io_error(error: pty_process::Error) -> io::Error {
+    match error {
+        pty_process::Error::Io(error) => error,
+        pty_process::Error::Rustix(errno) => errno.into(),
+    }
+}
+
+#[derive(Debug)]
+pub(crate) enum SessionError {
+    CommandNotStarted(io::Error),
+    Io(io::Error),
+}
+
+impl SessionError {
+    /// Uses the shell's exit codes for a command that could not be started.
+    pub(crate) fn exit_code(&self) -> u8 {
+        match self {
+            Self::CommandNotStarted(cause) if cause.kind() == io::ErrorKind::NotFound => {
+                COMMAND_NOT_FOUND
+            }
+            Self::CommandNotStarted(_) => COMMAND_NOT_EXECUTABLE,
+            Self::Io(_) => INTERNAL_FAILURE,
+        }
+    }
+}
+
+impl fmt::Display for SessionError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::CommandNotStarted(cause) => write!(formatter, "cannot run the command: {cause}"),
+            Self::Io(cause) => cause.fmt(formatter),
+        }
+    }
+}
+
+impl From<io::Error> for SessionError {
+    fn from(error: io::Error) -> Self {
+        Self::Io(error)
+    }
+}

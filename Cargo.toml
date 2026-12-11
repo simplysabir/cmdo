@@ -1,0 +1,14 @@
+[package]
+name = "cmdo"
+version = "0.1.0"
+edition = "2024"
+description = "Run a command and copy it with its output to the clipboard"
+license = "MIT"
+
+[dependencies]
+pty-process = "0.5"
+rustix = { version = "1", features = ["termios"] }
+signal-hook = "0.4"
+
+[lints.rust]
+unsafe_code = "forbid"
