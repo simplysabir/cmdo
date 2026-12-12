@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <title>cmdo banner</title>
 <style>
+  /* Render at 1600x640 (banner) and 1280x640 (social preview). All sizes are in --unit. */
   :root {
     --page: #F2F4F8;
-    --paper: #FFFFFF;
     --ink: #14171F;
     --muted: #5E6779;
+    --rule: #C9CFDB;
     --carbon: #2B3FD6;
-    --highlighter: #FFE14D;
+    --selection: #CFD6FA;
     --unit: calc(100vw / 160);
   }
   * { box-sizing: border-box; margin: 0; }
@@ -18,92 +19,92 @@
   body {
     background: var(--page);
     color: var(--ink);
-    font-family: "Avenir Next", "Helvetica Neue", sans-serif;
+    font-family: Charter, Georgia, serif;
     display: grid;
-    grid-template-columns: 5fr 6fr;
+    grid-template-columns: auto 1fr;
     align-items: center;
-    gap: calc(var(--unit) * 7);
-    padding: calc(var(--unit) * 9) calc(var(--unit) * 10);
+    gap: calc(var(--unit) * 11);
+    padding: 0 calc(var(--unit) * 10);
   }
-  code, .sheet { font-family: "Cascadia Code", Menlo, monospace; font-variant-ligatures: none; }
+  .code { font-family: "Cascadia Code", Menlo, monospace; font-variant-ligatures: none; }
+  .label { font-style: italic; font-size: calc(var(--unit) * 2.6); color: var(--muted); }
 
-  .brand { display: flex; align-items: center; gap: calc(var(--unit) * 1.6); }
-  .brand img { width: calc(var(--unit) * 7); height: calc(var(--unit) * 7); }
-  .brand span {
-    font-family: "Cascadia Code", Menlo, monospace;
+
+  /* Wordmark split into its two halves: cmd = command, o = output. */
+  .wordmark { display: flex; gap: calc(var(--unit) * 1.2); }
+  .part { display: flex; flex-direction: column; align-items: center; }
+  .glyphs {
     font-weight: 700;
-    font-size: calc(var(--unit) * 4.4);
+    font-size: calc(var(--unit) * 21);
+    line-height: 1;
     letter-spacing: -0.02em;
   }
-  h1 {
-    font-family: "American Typewriter", "Courier New", serif;
-    font-weight: 600;
-    font-size: calc(var(--unit) * 6.6);
-    line-height: 1.08;
-    letter-spacing: -0.015em;
-    margin-top: calc(var(--unit) * 4.5);
+  .out .glyphs {
+    background: var(--carbon);
+    color: var(--page);
+    padding: 0 calc(var(--unit) * 1.6);
   }
-  .summary {
-    font-size: calc(var(--unit) * 2.35);
-    line-height: 1.45;
+  .bracket {
+    align-self: stretch;
+    height: calc(var(--unit) * 1.4);
+    margin-top: calc(var(--unit) * 1.6);
+    border: calc(var(--unit) * 0.2) solid var(--ink);
+    border-top: 0;
+  }
+  .part .label { margin-top: calc(var(--unit) * 0.8); color: var(--ink); font-family: Charter, Georgia, serif; }
+  .install {
+    font-size: calc(var(--unit) * 2.2);
     color: var(--muted);
-    font-weight: 500;
-    margin-top: calc(var(--unit) * 3);
-    max-width: 30em;
+    margin-top: calc(var(--unit) * 4.4);
+    display: flex;
+    align-items: center;
+    gap: calc(var(--unit) * 1.4);
   }
-  .summary code { color: var(--ink); font-weight: 600; }
+  .install img { width: calc(var(--unit) * 4.4); height: calc(var(--unit) * 4.4); }
 
-  .sheets { display: grid; gap: calc(var(--unit) * 2.6); }
-  .caption {
-    font-size: calc(var(--unit) * 1.9);
-    font-weight: 600;
-    color: var(--muted);
-    margin-bottom: calc(var(--unit) * 1);
-  }
-  .sheet {
-    background: var(--paper);
-    border: calc(var(--unit) * 0.28) solid var(--ink);
-    border-radius: calc(var(--unit) * 1.4);
-    padding: calc(var(--unit) * 2.4) calc(var(--unit) * 2.8);
-    font-size: calc(var(--unit) * 2.05);
-    line-height: 1.6;
+  .line {
+    font-size: calc(var(--unit) * 2.7);
+    line-height: calc(var(--unit) * 5);
     white-space: pre;
+    display: flex;
+    align-items: center;
   }
-  .typed .prefix {
-    background: var(--highlighter);
-    box-shadow: 0 0 0 0.22em var(--highlighter);
-    border-radius: 0.1em;
-    font-weight: 700;
+  .line > .code { padding: 0 calc(var(--unit) * 1.4); }
+  .typed b { color: var(--carbon); }
+  .typed .label, .clipboard .label { margin-bottom: calc(var(--unit) * 0.8); }
+  .divider {
+    border-top: calc(var(--unit) * 0.15) solid var(--rule);
+    margin: calc(var(--unit) * 3.2) 0;
   }
-  .typed .note { color: var(--muted); }
-  .copied { margin-left: calc(var(--unit) * 5); }
-  .copied .sheet {
-    color: var(--carbon);
-    border-color: var(--carbon);
-    box-shadow: calc(var(--unit) * 0.9) calc(var(--unit) * 0.9) 0 var(--carbon);
+  .clipboard .code { background: var(--selection); }
+  .note {
+    font-style: italic;
+    font-size: calc(var(--unit) * 2.4);
+    color: var(--muted);
+    margin-left: calc(var(--unit) * 1.6);
   }
 </style>
 </head>
 <body>
   <section>
-    <div class="brand"><img src="logo.svg" alt=""><span>cmdo</span></div>
-    <h1>Copy the command<br>and its output.</h1>
-    <p class="summary">Put <code>cmdo</code> in front of any command. It runs as usual, and the command plus everything it printed lands on your clipboard.</p>
-  </section>
-  <section class="sheets">
-    <div class="typed">
-      <p class="caption">You run</p>
-      <div class="sheet">$ <span class="prefix">cmdo</span> cargo test
-test reads_config ... FAILED
-test result: FAILED. 2 passed; 1 failed
-<span class="note">cmdo: copied 4 lines</span></div>
+    <div class="wordmark code">
+      <div class="part"><span class="glyphs">cmd</span><span class="bracket"></span><span class="label">the command</span></div>
+      <div class="part out"><span class="glyphs">o</span><span class="bracket"></span><span class="label">its output</span></div>
     </div>
-    <div class="copied">
-      <p class="caption">Your clipboard gets</p>
-      <div class="sheet">$ cargo test
-test reads_config ... FAILED
-test result: FAILED. 2 passed; 1 failed
-[exit 101]</div>
+    <p class="install code"><img src="logo.svg" alt="">cargo install cmdo</p>
+  </section>
+  <section>
+    <div class="typed">
+      <p class="label">You type</p>
+      <div class="line"><span class="code">$ <b>cmdo</b> cargo test</span></div>
+    </div>
+    <div class="divider"></div>
+    <div class="clipboard">
+      <p class="label">Your clipboard gets</p>
+      <div class="line"><span class="code">$ cargo test</span><span class="note">the command, too</span></div>
+      <div class="line"><span class="code">test reads_config ... FAILED</span></div>
+      <div class="line"><span class="code">test result: FAILED. 2 passed; 1 failed</span></div>
+      <div class="line"><span class="code">[exit 101]</span><span class="note">added when it fails</span></div>
     </div>
   </section>
 </body>
